@@ -114,7 +114,7 @@ function App() {
     setStatus("Thinking...");
 
     try {
-      const response = await fetch("http://localhost:5000/chat", {
+      const response = await fetch("https://zee-ai-3y50.onrender.com/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
