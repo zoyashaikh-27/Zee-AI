@@ -152,7 +152,7 @@ isProcessingRef.current = true;
 
         const speech = new SpeechSynthesisUtterance(data.reply);
         speech.lang = "en-IN";
-        speech.rate = 1;
+       speech.rate = 1.15;
         speech.pitch = 1;
 
         speech.onend = () => {
