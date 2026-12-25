@@ -147,36 +147,59 @@ isProcessingRef.current = true;
       setMessages(prev => [...prev, "Zee AI: " + data.reply]);
 
       // Speak the AI response
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
+if ("speechSynthesis" in window) {
+  const synth = window.speechSynthesis;
+  synth.cancel();
 
-        const speech = new SpeechSynthesisUtterance(data.reply);
-        const voices = window.speechSynthesis.getVoices();
+  const speech = new SpeechSynthesisUtterance(data.reply);
+  const voices = synth.getVoices();
 
-const preferredVoice =
-  voices.find(v => v.lang === "en-IN") ||
-  voices.find(v => v.lang.startsWith("en-US")) ||
-  voices.find(v => v.lang.startsWith("en-"));
+  const preferredVoice =
+    voices.find(v => v.lang.toLowerCase() === "en-in") ||
+    voices.find(v => v.lang.toLowerCase().startsWith("en-us")) ||
+    voices.find(v => v.lang.toLowerCase().startsWith("en-"));
 
-if (preferredVoice) {
-  speech.voice = preferredVoice;
-}
-        speech.lang = "en-IN";
-       speech.rate = 1.15;
-        speech.pitch = 1;
-
-        speech.onend = () => {
-  isProcessingRef.current = false;
-
-  if (callActiveRef.current) {
-    startListening(true);
-  } else {
-    setStatus("Ready to connect");
+  if (preferredVoice) {
+    speech.voice = preferredVoice;
   }
-};
 
-        window.speechSynthesis.speak(speech);
-      }
+  speech.lang = "en-IN";
+  speech.rate = 1.12;
+  speech.pitch = 1.03;
+  speech.volume = 1;
+
+  let finished = false;
+
+  const finishSpeech = () => {
+    if (finished) return;
+    finished = true;
+
+    isProcessingRef.current = false;
+
+    if (callActiveRef.current) {
+      setTimeout(() => {
+        if (callActiveRef.current) {
+          startListening(true);
+        }
+      }, 150);
+    } else {
+      setStatus("Ready to connect");
+    }
+  };
+
+  speech.onend = finishSpeech;
+
+  speech.onerror = (event) => {
+    console.error("Speech error:", event.error);
+    finishSpeech();
+  };
+
+  synth.speak(speech);
+} else {
+  isProcessingRef.current = false;
+  setStatus("Speech is not supported");
+}
+
 
     } catch (error) {
       isProcessingRef.current = false;
