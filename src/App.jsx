@@ -30,7 +30,7 @@ function App() {
     recognitionRef.current = recognition;
 
     recognition.lang = "en-IN";
-    recognition.continuous = false;
+   recognition.continuous = true;
     recognition.interimResults = false;
 
     recognition.onstart = () => {
