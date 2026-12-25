@@ -9,10 +9,9 @@ function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [listening, setListening] = useState(false);
-  const isProcessingRef = useRef(false);
 
+  const isProcessingRef = useRef(false);
   const recognitionRef = useRef(null);
-  const interruptRef = useRef(false);
   const callActiveRef = useRef(false);
 
   // Start listening
@@ -27,49 +26,42 @@ function App() {
     }
 
     if (isCall && !callActiveRef.current) return;
+    if (isProcessingRef.current) return;
 
     const recognition = new SpeechRecognition();
     recognitionRef.current = recognition;
 
     recognition.lang = "en-IN";
     recognition.maxAlternatives = 1;
-   recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.continuous = true;
+  recognition.interimResults = true;
 
     recognition.onstart = () => {
       setListening(true);
       setStatus("Listening to you...");
     };
 
-recognition.onresult = (event) => {
-  console.log("VOICE RESULT:", event);
+    recognition.onresult = (event) => {
+      let spokenText = "";
 
-  let spokenText = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+          spokenText += event.results[i][0].transcript;
+        }
+      }
 
-  for (let i = event.resultIndex; i < event.results.length; i++) {
-    if (event.results[i].isFinal) {
-      spokenText += event.results[i][0].transcript;
-    }
-  }
+      if (spokenText.trim()) {
+        recognition.stop();
+        setMessage("");
+        sendMessage(spokenText.trim());
+      }
+    };
 
-  console.log("RECOGNIZED TEXT:", spokenText);
-
-  if (spokenText.trim()) {
-  if (interruptRef.current) {
-    window.speechSynthesis.cancel();
-    interruptRef.current = false;
-  }
-    recognition.stop();
-    setStatus("Recognized: " + spokenText.trim());
-    setMessage(spokenText);
-    sendMessage(spokenText.trim());
-  }
-};
     recognition.onerror = (event) => {
-  console.error("Speech Recognition Error:", event.error);
-  setListening(false);
-  setStatus("Voice error: " + event.error);
-};
+      console.error("Speech Recognition Error:", event.error);
+      setListening(false);
+      setStatus("Voice error: " + event.error);
+    };
 
     recognition.onend = () => {
       setListening(false);
@@ -84,18 +76,12 @@ recognition.onresult = (event) => {
   };
 
   // Start voice call
-  const startCall = async () => {
-  try {
+  const startCall = () => {
     callActiveRef.current = true;
     setConnected(true);
     setStatus("Starting conversation...");
     startListening(true);
-  } catch (error) {
-    setConnected(false);
-    callActiveRef.current = false;
-    setStatus("Microphone error");
-  }
-};
+  };
 
   // End voice call
   const endCall = () => {
@@ -107,11 +93,7 @@ recognition.onresult = (event) => {
     }
 
     window.speechSynthesis.cancel();
-
-    if (window.micStream) {
-      window.micStream.getTracks().forEach(track => track.stop());
-      window.micStream = null;
-    }
+    isProcessingRef.current = false;
 
     setConnected(false);
     setListening(false);
@@ -122,26 +104,28 @@ recognition.onresult = (event) => {
   const sendMessage = async (spokenText) => {
     const text = (spokenText || message).trim();
 
-    if (!text) return;
-if (isProcessingRef.current) return;
-isProcessingRef.current = true;
+    if (!text || isProcessingRef.current) return;
 
-    setMessages(prev => [...prev, "You: " + text]);
+    isProcessingRef.current = true;
+
+    setMessages((prev) => [...prev, "You: " + text]);
     setMessage("");
-
     setStatus("Thinking...");
 
     try {
-      const response = await fetch("https://zee-ai-3y50.onrender.com/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: text,
-          mode: mode,
-        }),
-      });
+      const response = await fetch(
+        "https://zee-ai-3y50.onrender.com/chat",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: text,
+            mode: mode,
+          }),
+        }
+      );
 
       const data = await response.json();
 
@@ -149,78 +133,80 @@ isProcessingRef.current = true;
         throw new Error(data.error || "Something went wrong");
       }
 
-      setMessages(prev => [...prev, "Zee AI: " + data.reply]);
+      const reply = (data.reply || "").trim();
+      const formattedReply = reply
+        ? reply.charAt(0).toUpperCase() + reply.slice(1)
+        : "Sorry, I couldn't generate a reply.";
+
+      setMessages((prev) => [
+        ...prev,
+        "Zee AI: " + formattedReply,
+      ]);
 
       // Speak the AI response
-if ("speechSynthesis" in window) {
-  const synth = window.speechSynthesis;
-  synth.cancel();
+      if ("speechSynthesis" in window) {
+        const synth = window.speechSynthesis;
+        synth.cancel();
 
-  const speech = new SpeechSynthesisUtterance(data.reply);
-  const voices = synth.getVoices();
+        const speech = new SpeechSynthesisUtterance(formattedReply);
+        const voices = synth.getVoices();
 
-  const preferredVoice =
-    voices.find(v => v.lang.toLowerCase() === "en-in") ||
-    voices.find(v => v.lang.toLowerCase().startsWith("en-us")) ||
-    voices.find(v => v.lang.toLowerCase().startsWith("en-"));
+        const preferredVoice =
+          voices.find((v) => v.lang.toLowerCase() === "en-in") ||
+          voices.find((v) => v.lang.toLowerCase().startsWith("en-us")) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith("en-"));
 
-  if (preferredVoice) {
-    speech.voice = preferredVoice;
-  }
-
-  speech.lang = "en-IN";
-  speech.rate = 1.12;
-  speech.pitch = 1.03;
-  speech.volume = 1;
-
-  let finished = false;
-
-  const finishSpeech = () => {
-    if (finished) return;
-    finished = true;
-
-    isProcessingRef.current = false;
-
-    if (callActiveRef.current) {
-      setTimeout(() => {
-        if (callActiveRef.current) {
-          startListening(true);
+        if (preferredVoice) {
+          speech.voice = preferredVoice;
         }
-      }, 150);
-    } else {
-      setStatus("Ready to connect");
-    }
-  };
 
-  speech.onend = () => {
-  finishSpeech();
-  interruptRef.current = false;
-};
+        speech.lang = "en-IN";
+        speech.rate = 1.12;
+        speech.pitch = 1.03;
+        speech.volume = 1;
 
-  speech.onerror = (event) => {
-  console.error("Speech error:", event.error);
-  finishSpeech();
-  interruptRef.current = false;
-};
+        let finished = false;
 
-  interruptRef.current = true;
-startListening(true);
-synth.speak(speech);
-} else {
-  isProcessingRef.current = false;
-  setStatus("Speech is not supported");
-}
+        const finishSpeech = () => {
+          if (finished) return;
+          finished = true;
 
+          isProcessingRef.current = false;
 
+          if (callActiveRef.current) {
+            setTimeout(() => {
+              if (callActiveRef.current) {
+                startListening(true);
+              }
+            }, 150);
+          } else {
+            setStatus("Ready to connect");
+          }
+        };
+
+        speech.onend = finishSpeech;
+
+        speech.onerror = (event) => {
+          console.error("Speech error:", event.error);
+          finishSpeech();
+        };
+
+        synth.speak(speech);
+      } else {
+        isProcessingRef.current = false;
+        setStatus("Speech is not supported");
+      }
     } catch (error) {
       isProcessingRef.current = false;
-      setMessages(prev => [
+
+      setMessages((prev) => [
         ...prev,
         "Error: " + error.message,
       ]);
 
       if (callActiveRef.current) {
         setStatus("Please try speaking again");
+        startListening(true);
       } else {
         setStatus("Ready to connect");
       }
@@ -230,14 +216,18 @@ synth.speak(speech);
   return (
     <div className="app">
       <header className="header">
-        <div className="logo">Zee <span>AI</span></div>
+        <div className="logo">
+          Zee <span>AI</span>
+        </div>
         <div className="online">● Your English Partner</div>
       </header>
 
       <main className="main">
         <section className="welcome">
           <div className="tag">YOUR PERSONAL ENGLISH COACH</div>
-          <h1>Let's talk. <span>Let's grow.</span></h1>
+          <h1>
+            Let's talk. <span>Let's grow.</span>
+          </h1>
           <p>
             Practice English, build confidence and improve your speaking skills.
           </p>
@@ -272,7 +262,9 @@ synth.speak(speech);
             {connected ? "■" : "☎"}
           </button>
 
-          <h3>{connected ? "Connected" : "Start a conversation"}</h3>
+          <h3>
+            {connected ? "Connected" : "Start a conversation"}
+          </h3>
 
           <div className="status">{status}</div>
 
@@ -299,14 +291,20 @@ synth.speak(speech);
           />
 
           <div className="chat-actions">
-  <button className="chat-action-btn" onClick={startListening}>
-    {listening ? "Listening..." : "🎙️ Speak"}
-  </button>
+            <button
+              className="chat-action-btn"
+              onClick={() => startListening()}
+            >
+              {listening ? "Listening..." : "🎙️ Speak"}
+            </button>
 
-  <button className="chat-action-btn" onClick={() => sendMessage()}>
-    Send
-  </button>
-</div>
+            <button
+              className="chat-action-btn"
+              onClick={() => sendMessage()}
+            >
+              Send
+            </button>
+          </div>
         </section>
       </main>
 
