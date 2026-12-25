@@ -31,6 +31,7 @@ function App() {
     recognitionRef.current = recognition;
 
     recognition.lang = "en-IN";
+    recognition.maxAlternatives = 1;
    recognition.continuous = false;
     recognition.interimResults = false;
 
@@ -39,16 +40,13 @@ function App() {
       setStatus("Listening to you...");
     };
 
-   recognition.onresult = (event) => {
-  for (let i = event.resultIndex; i < event.results.length; i++) {
-    if (event.results[i].isFinal) {
-      const spokenText = event.results[i][0].transcript.trim();
-recognition.stop();
-      if (spokenText) {
-        setMessage(spokenText);
-        sendMessage(spokenText);
-      }
-    }
+recognition.onresult = (event) => {
+  const spokenText = event.results[0][0].transcript.trim();
+
+  if (spokenText) {
+    recognition.stop();
+    setMessage(spokenText);
+    sendMessage(spokenText);
   }
 };
     recognition.onerror = (event) => {
