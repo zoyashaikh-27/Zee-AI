@@ -41,12 +41,23 @@ function App() {
     };
 
 recognition.onresult = (event) => {
-  const spokenText = event.results[0][0].transcript.trim();
+  console.log("VOICE RESULT:", event);
 
-  if (spokenText) {
+  let spokenText = "";
+
+  for (let i = event.resultIndex; i < event.results.length; i++) {
+    if (event.results[i].isFinal) {
+      spokenText += event.results[i][0].transcript;
+    }
+  }
+
+  console.log("RECOGNIZED TEXT:", spokenText);
+
+  if (spokenText.trim()) {
     recognition.stop();
+    setStatus("Recognized: " + spokenText.trim());
     setMessage(spokenText);
-    sendMessage(spokenText);
+    sendMessage(spokenText.trim());
   }
 };
     recognition.onerror = (event) => {
