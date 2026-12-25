@@ -12,6 +12,7 @@ function App() {
   const isProcessingRef = useRef(false);
 
   const recognitionRef = useRef(null);
+  const interruptRef = useRef(false);
   const callActiveRef = useRef(false);
 
   // Start listening
@@ -54,6 +55,10 @@ recognition.onresult = (event) => {
   console.log("RECOGNIZED TEXT:", spokenText);
 
   if (spokenText.trim()) {
+  if (interruptRef.current) {
+    window.speechSynthesis.cancel();
+    interruptRef.current = false;
+  }
     recognition.stop();
     setStatus("Recognized: " + spokenText.trim());
     setMessage(spokenText);
@@ -187,14 +192,20 @@ if ("speechSynthesis" in window) {
     }
   };
 
-  speech.onend = finishSpeech;
+  speech.onend = () => {
+  finishSpeech();
+  interruptRef.current = false;
+};
 
   speech.onerror = (event) => {
-    console.error("Speech error:", event.error);
-    finishSpeech();
-  };
+  console.error("Speech error:", event.error);
+  finishSpeech();
+  interruptRef.current = false;
+};
 
-  synth.speak(speech);
+  interruptRef.current = true;
+startListening(true);
+synth.speak(speech);
 } else {
   isProcessingRef.current = false;
   setStatus("Speech is not supported");
