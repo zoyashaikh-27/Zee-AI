@@ -9,6 +9,7 @@ function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [listening, setListening] = useState(false);
+  const isProcessingRef = useRef(false);
 
   const recognitionRef = useRef(null);
   const callActiveRef = useRef(false);
@@ -30,7 +31,7 @@ function App() {
     recognitionRef.current = recognition;
 
     recognition.lang = "en-IN";
-   recognition.continuous = true;
+   recognition.continuous = false;
     recognition.interimResults = false;
 
     recognition.onstart = () => {
@@ -38,12 +39,18 @@ function App() {
       setStatus("Listening to you...");
     };
 
-    recognition.onresult = (event) => {
-      const spokenText = event.results[0][0].transcript;
-      setMessage(spokenText);
-      sendMessage(spokenText);
-    };
-
+   recognition.onresult = (event) => {
+  for (let i = event.resultIndex; i < event.results.length; i++) {
+    if (event.results[i].isFinal) {
+      const spokenText = event.results[i][0].transcript.trim();
+recognition.stop();
+      if (spokenText) {
+        setMessage(spokenText);
+        sendMessage(spokenText);
+      }
+    }
+  }
+};
     recognition.onerror = (event) => {
   console.error("Speech Recognition Error:", event.error);
   setListening(false);
@@ -108,6 +115,8 @@ function App() {
     const text = (spokenText || message).trim();
 
     if (!text) return;
+if (isProcessingRef.current) return;
+isProcessingRef.current = true;
 
     setMessages(prev => [...prev, "You: " + text]);
     setMessage("");
@@ -144,17 +153,20 @@ function App() {
         speech.pitch = 1;
 
         speech.onend = () => {
-          if (callActiveRef.current) {
-            startListening(true);
-          } else {
-            setStatus("Ready to connect");
-          }
-        };
+  isProcessingRef.current = false;
+
+  if (callActiveRef.current) {
+    startListening(true);
+  } else {
+    setStatus("Ready to connect");
+  }
+};
 
         window.speechSynthesis.speak(speech);
       }
 
     } catch (error) {
+      isProcessingRef.current = false;
       setMessages(prev => [
         ...prev,
         "Error: " + error.message,

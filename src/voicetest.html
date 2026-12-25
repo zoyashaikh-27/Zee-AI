@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h2>Android Voice Test</h2>
+  <button onclick="startTest()">Start Listening</button>
+  <p id="status">Ready</p>
+  <p id="result"></p>
+
+  <script>
+    function startTest() {
+      const SpeechRecognition =
+        window.SpeechRecognition ||
+        window.webkitSpeechRecognition;
+
+      if (!SpeechRecognition) {
+        document.getElementById("status").innerText =
+          "Speech Recognition not supported";
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = "en-IN";
+      recognition.continuous = false;
+
+      recognition.onstart = () => {
+        document.getElementById("status").innerText =
+          "Listening...";
+      };
+
+      recognition.onresult = (event) => {
+        document.getElementById("result").innerText =
+          event.results[0][0].transcript;
+      };
+
+      recognition.onerror = (event) => {
+        document.getElementById("status").innerText =
+          "Error: " + event.error;
+      };
+
+      recognition.onend = () => {
+        document.getElementById("status").innerText += " | Stopped";
+      };
+
+      recognition.start();
+    }
+  </script>
+</body>
+</html>
