@@ -44,10 +44,11 @@ function App() {
       sendMessage(spokenText);
     };
 
-    recognition.onerror = () => {
-      setListening(false);
-      setStatus("Couldn't hear you. Try speaking again.");
-    };
+    recognition.onerror = (event) => {
+  console.error("Speech Recognition Error:", event.error);
+  setListening(false);
+  setStatus("Voice error: " + event.error);
+};
 
     recognition.onend = () => {
       setListening(false);
