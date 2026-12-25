@@ -69,23 +69,17 @@ recognition.onresult = (event) => {
 
   // Start voice call
   const startCall = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      });
-
-      window.micStream = stream;
-      callActiveRef.current = true;
-
-      setConnected(true);
-      setStatus("Starting conversation...");
-
-      startListening(true);
-    } catch (error) {
-      setConnected(false);
-      setStatus("Microphone permission denied");
-    }
-  };
+  try {
+    callActiveRef.current = true;
+    setConnected(true);
+    setStatus("Starting conversation...");
+    startListening(true);
+  } catch (error) {
+    setConnected(false);
+    callActiveRef.current = false;
+    setStatus("Microphone error");
+  }
+};
 
   // End voice call
   const endCall = () => {
