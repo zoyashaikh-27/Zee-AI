@@ -151,6 +151,16 @@ isProcessingRef.current = true;
         window.speechSynthesis.cancel();
 
         const speech = new SpeechSynthesisUtterance(data.reply);
+        const voices = window.speechSynthesis.getVoices();
+
+const preferredVoice =
+  voices.find(v => v.lang === "en-IN") ||
+  voices.find(v => v.lang.startsWith("en-US")) ||
+  voices.find(v => v.lang.startsWith("en-"));
+
+if (preferredVoice) {
+  speech.voice = preferredVoice;
+}
         speech.lang = "en-IN";
        speech.rate = 1.15;
         speech.pitch = 1;
